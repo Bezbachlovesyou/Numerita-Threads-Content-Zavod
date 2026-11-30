@@ -1988,8 +1988,8 @@ async def post_next(
                 dead = None
             else:
                 rubric = plan.effective(original)
-        series_row = await series.due(db, now) if text_mode.enabled() and not dead and not lang.is_en() else None  # серия окна: чт и вс вечером/утром
-        if series_row and (series_rubric := next((r for r in plan.all_rubrics() if r.key == series_row[2]), None)):
+        series_row = await series.due(db, now) if text_mode.enabled() and not lang.is_en() else None  # серия окна: чт и вс вечером/утром
+        if series_row and not dead and series_row[2] not in series.ARCANA_TAGS and (series_rubric := next((r for r in plan.all_rubrics() if r.key == series_row[2]), None)):
             rubric = plan.effective(series_rubric)
             await series.mark(db, now, series_row[2])
         pair_rubric = next((r for r in plan.all_rubrics() if r.key == "text_pair_week"), None)  # «Пара недели»: раз в неделю в дневное окно, со ссылкой не чаще раза в двое суток
@@ -2018,6 +2018,10 @@ async def post_next(
         deep_rubric = next((r for r in plan.all_rubrics() if r.key == deepseries.RUBRIC), None)
         if deepseries.ENABLED and deep_rubric and text_mode.enabled():  # 20.11.2026: каждый пост — эпизод глубокой серии (deepseries.py)
             rubric = deep_rubric  # без правок оптимизатора: бриф серии — точный
+        if series_row and series_row[2] in series.ARCANA_TAGS:
+            arcana_rubric = next((r for r in plan.all_rubrics() if r.key == series_row[2]), None)
+            if arcana_rubric:
+                rubric = arcana_rubric
         slot = plan.render(rubric, now, rng)
         if "[[DEEP]]" in slot.topic:  # эпизод исследования по порядку (knowledge/series/deep_series.json)
             slot = replace(slot, topic=slot.topic.replace("[[DEEP]]", deepseries.block(await deepseries.take(db), lang.is_en())))
@@ -2135,6 +2139,8 @@ async def post_next(
             return False
         if slot.rubric.key == "text_flags" and first_comment is None and await attribution.link_post_allowed(db, now):  # игра вдвоём из бота (ветка бота, 04.11): ссылка открывает игру, метка game_redflag
             first_comment = ("Play it together — you and your person: " if lang.is_en() else "Сыграть вдвоём, ты и твой человек: ") + BOT_LINK + "game_redflag"
+        if slot.rubric.key in series.ARCANA_TAGS:
+            first_comment = first_comment_for(slot, series.ARCANA_TAGS[slot.rubric.key])
         if slot.rubric.key == "text_pdf":  # презентация PDF-разбора: ссылка на пример и условия в боте, метка ad_th_pdf
             first_comment = "Пример страниц и условия — в боте: " + BOT_LINK + "pdf"
         if slot.rubric.key == "text_pair_week" and first_comment is None:  # ссылка «проверь свою пару» — первым комментарием, метка ad_[en_]th_pair
@@ -2181,6 +2187,8 @@ async def post_next(
         if slot.rubric.key == deepseries.RUBRIC:
             text = deepseries.with_label(text, lang.is_en())  # «🔭 Название · N/M» — человек видит, что это серия
         post_id = await db.add_draft(slot.topic, text, slot.rubric.key, first_comment, card_json)
+        if slot.rubric.key in series.ARCANA_TAGS:
+            await series.mark(db, now, slot.rubric.key)
         if profile:
             await postmatrix.record(db, post_id, profile)  # какие значения профиля дали какие комментарии — видно в /params
         if link_mode:

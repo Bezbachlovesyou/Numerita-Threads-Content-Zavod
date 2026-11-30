@@ -10,7 +10,12 @@
 from datetime import datetime
 
 # weekday (0=пн) → (час начала, час конца, ключ рубрики, название RU, название EN, фраза RU, фраза EN)
+ARCANA_TAGS = {"text_office_arcana": "office", "text_survival_arcana": "burn"}
 WINDOWS = {
+    1: (12, 15, "text_office_arcana", "Офисный аркан дня", "Office arcana",
+        "По вторникам — офисный аркан", "Office arcana on Tuesdays"),
+    5: (12, 15, "text_survival_arcana", "Гороскоп на выживание", "Everyday survival horoscope",
+        "По субботам — гороскоп на выживание", "Everyday survival on Saturdays"),
     3: (18, 21, "text_marriage", "Дата рождения и любовь", "Birth date and love",
         "🗓 По четвергам вечером — «Дата рождения и любовь»", "🗓 Thursday evenings — \"Birth date and love\""),
     6: (9, 12, "text_roles", "Роль твоего числа", "Your number's role",
