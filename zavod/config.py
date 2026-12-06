@@ -1,4 +1,5 @@
 import os
+import math
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
@@ -21,6 +22,14 @@ def reply_model(env: str) -> str:
     return DEFAULT_REPLY_MODEL if not env or env.startswith(WEAK_REPLY_MODELS) else env
 DEFAULT_REPLY_AB_MODEL = "anthropic/claude-haiku-5.5"
 DEFAULT_KB_URL = "https://numerita.up.railway.app/kb.json"
+
+
+def reply_budget(env: str) -> float:
+    """06.12.2026: владелец снизил потолок вдвое; старые $0,30 в env его не повышают."""
+    amount = float(env or "0.15")
+    if not math.isfinite(amount) or amount <= 0:
+        raise ValueError("REPLY_BUDGET_USD должен быть положительным конечным числом")
+    return min(0.15, amount)
 
 
 @dataclass(frozen=True)
@@ -112,9 +121,8 @@ def load_config() -> Config:
         reply_ab_model=os.getenv("REPLY_AB_MODEL", "").strip() or DEFAULT_REPLY_AB_MODEL,
         reply_ab_share=0.0,  # A/B DeepSeek против Haiku закончен 28.10.2026: отвечает только Haiku
         # Потолок расходов на ответы и сводки диалогов в сутки, $ (закон «всегда в плюсе»).
-        # 13.11.2026, слово владельца: «автоответы решают, людям очень нравится — поднимем лимит до 30 центов» (было $0,15);
-        # переменная REPLY_BUDGET_USD может поднять выше, но не опустить ниже $0,30
-        reply_budget_usd=max(0.30, float(os.getenv("REPLY_BUDGET_USD", "0.30") or 0.30)),
+        # 06.12.2026: новый потолок $0,15 на язык; меньшая переменная сохраняется.
+        reply_budget_usd=reply_budget(os.getenv("REPLY_BUDGET_USD", "0.15")),
         # Видео с Нумеритой (fal.ai, Seedance 2.0). Без FAL_KEY видео не делаются, VIDEO=off — выключить.
         fal_key=os.getenv("FAL_KEY", "").strip(),
         video=not text_mode.enabled() and os.getenv("VIDEO", "on").strip().lower() not in ("off", "0", "no", "нет"),

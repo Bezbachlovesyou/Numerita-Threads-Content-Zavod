@@ -384,8 +384,13 @@ async def answer_comments(
         author = (comment.get("from") or {}).get("username") or (comment.get("from") or {}).get("name") or "?"
         if generated >= MAX_GENERATIONS_PER_RUN:
             break
-        # Не обрываем разговор по длине реплики или отсутствию вопросительного знака.
-        # Новую деталь и желание завершить беседу оценивает модель по памяти ветки.
+        # Проверяем до потенциально платной сводки истории, а не только перед пачкой.
+        if daily_usd and await spent_on_replies(db, tz) >= daily_usd:
+            break
+        given = await db.replies_to_author(author, now - timedelta(days=1))
+        if given > free_per_day:
+            await db.record_comment(comment["id"], post_id, author, comment["message"], "skip:paywall", "skipped")
+            continue
         memory = await conversation_context(db, generator, target_id, comment["id"])
         post_text += memory + (f"\n\nФокус на сегодня: {reply_focus}" if reply_focus else "")
         # Польза в комментариях прежде перехода в сервис (указание владельца 26.10).
@@ -407,10 +412,6 @@ async def answer_comments(
             mode = "offer"
         elif (not links_ok and datetime.now(tz).date().isoformat() in INVITE_ALL_DAYS and re.search(r"\d", comment["message"] or "")):
             mode = "profile"
-        given = await db.replies_to_author(author, now - timedelta(days=1))
-        if given > free_per_day:  # бесплатные ответы на сегодня закончились
-            await db.record_comment(comment["id"], post_id, author, comment["message"], "skip:paywall", "skipped")
-            continue
         if given == free_per_day:
             mode = "paywall" if links_ok else "paywall_bio"
         hit_mode = await hit_profile_mode(db, post_text, comment['message'], author, now, post_id=post_id)
@@ -447,6 +448,8 @@ async def answer_comments(
             mode = "plain"
         try:
             if not text:
+                if daily_usd and await spent_on_replies(db, tz) >= daily_usd:
+                    break
                 generated += 1
                 text = (await generator.write_reply(post_text, comment["message"], author, mode, model, vibe=use_vibe)).strip()
         except GenerationError as e:
@@ -460,6 +463,8 @@ async def answer_comments(
         text = finish_reply(text)
         if text != CRISIS_REPLY and risky_reply(text):  # одна переписка без опасных слов, иначе молчим
             if generated >= MAX_GENERATIONS_PER_RUN:
+                break
+            if daily_usd and await spent_on_replies(db, tz) >= daily_usd:
                 break
             try:
                 generated += 1
@@ -476,6 +481,8 @@ async def answer_comments(
         recent = {r[:60] for r in recent_replies}
         if text != CRISIS_REPLY and (text[:60] in recent or reply_problem(text, recent_replies)):
             if generated >= MAX_GENERATIONS_PER_RUN:
+                break
+            if daily_usd and await spent_on_replies(db, tz) >= daily_usd:
                 break
             try:
                 generated += 1
