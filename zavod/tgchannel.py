@@ -194,6 +194,8 @@ def adapt(post, rng: random.Random) -> str:
     text = no_grid_word(strip_credits(post.text))
     text = "\n".join(line.rstrip() for line in LINK_LINE.sub("", text).splitlines()).strip()
     text = text.replace("в комментариях", "в комментариях к посту")
+    if getattr(post, "rubric", None) == "text_office_arcana" and "start=ad_th_deadline" in (getattr(post, "first_comment", "") or ""):
+        return f'{escape(text)}\n\n<a href="https://t.me/Numeritabot?start=ad_th_tgdeadline">Мой ресурс перед дедлайном</a>'
     if getattr(post, "rubric", None) == "text_survival_arcana":
         return f'{escape(text)}\n\n<a href="https://t.me/Numeritabot?start=ad_th_tgburn">Мой разбор по дате</a>'
     return f'{escape(text)}\n\n<a href="https://{link(post.id)}">{rng.choice(CTA)}</a>'

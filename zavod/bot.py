@@ -2023,6 +2023,9 @@ async def post_next(
             if arcana_rubric:
                 rubric = arcana_rubric
         slot = plan.render(rubric, now, rng)
+        if slot.rubric.key == "text_office_arcana":
+            tag, brief = series.office_episode(now)
+            slot = replace(slot, tag=tag, topic=slot.topic + ("\n" + brief if brief else ""))
         if "[[DEEP]]" in slot.topic:  # эпизод исследования по порядку (knowledge/series/deep_series.json)
             slot = replace(slot, topic=slot.topic.replace("[[DEEP]]", deepseries.block(await deepseries.take(db), lang.is_en())))
         if "[[QUALITY]]" in slot.topic:  # качество из Гиты — по порядку (gitaqualities.py)
@@ -2140,7 +2143,7 @@ async def post_next(
         if slot.rubric.key == "text_flags" and first_comment is None and await attribution.link_post_allowed(db, now):  # игра вдвоём из бота (ветка бота, 04.11): ссылка открывает игру, метка game_redflag
             first_comment = ("Play it together — you and your person: " if lang.is_en() else "Сыграть вдвоём, ты и твой человек: ") + BOT_LINK + "game_redflag"
         if slot.rubric.key in series.ARCANA_TAGS:
-            first_comment = first_comment_for(slot, series.ARCANA_TAGS[slot.rubric.key])
+            first_comment = first_comment_for(slot, slot.tag if slot.rubric.key == "text_office_arcana" else series.ARCANA_TAGS[slot.rubric.key])
         if slot.rubric.key == "text_pdf":  # презентация PDF-разбора: ссылка на пример и условия в боте, метка ad_th_pdf
             first_comment = "Пример страниц и условия — в боте: " + BOT_LINK + "pdf"
         if slot.rubric.key == "text_pair_week" and first_comment is None:  # ссылка «проверь свою пару» — первым комментарием, метка ad_[en_]th_pair
