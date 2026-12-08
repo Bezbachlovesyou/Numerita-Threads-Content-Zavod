@@ -11,6 +11,21 @@ from datetime import datetime
 
 # weekday (0=пн) → (час начала, час конца, ключ рубрики, название RU, название EN, фраза RU, фраза EN)
 ARCANA_TAGS = {"text_office_arcana": "office", "text_survival_arcana": "burn"}
+# Approved workplace episodes share the existing Tuesday slot and its publication limit.
+OFFICE_EPISODES = (
+    ("office", ""),  # keep the original open-format episode
+    ("meeting", "Таро на совещании: аркан как метафора рабочего архетипа, число души и профессиональный талант. Покажи двух коллег в одной сцене."),
+    ("burnout", "Астрологический аудит выгорания: шуточный чек-лист офисных привычек трёх знаков. Заверши доступной паузой, без диагнозов."),
+    ("job", "Астрология собеседований: вопрос интервьюера, две разные реплики знаков и один полезный способ рассказать о своём опыте."),
+    ("deadline", "Астрология дедлайнов: покажи, как два знака заканчивают проект. Добрая шутка о сроке и один шаг, который поможет обоим."),
+    ("delay", "Астрология прокрастинации: два знака по-разному откладывают начало дела. Подскажи, как начать за две минуты."),
+)
+
+
+def office_episode(when: datetime):
+    return OFFICE_EPISODES[(when.date().toordinal() // 7) % len(OFFICE_EPISODES)]
+
+
 WINDOWS = {
     1: (12, 15, "text_office_arcana", "Офисный аркан дня", "Office arcana",
         "По вторникам — офисный аркан", "Office arcana on Tuesdays"),
